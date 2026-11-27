@@ -2460,8 +2460,24 @@ function speakText(text) {
 }
 
 // ==================== Scoped Data Helpers ====================
+function phraseOccScore(o) {
+  const sec = o[2], sent = (o[4] || "").trim();
+  let s = 0;
+  if (/^\([A-D]\)/.test(sent) || sec === "完形选项" || sent.includes("完形第")) s -= 60;
+  if (/^[A-D]\s+[a-z]/.test(sent)) s -= 50;
+  if (sent.includes("____")) s -= 20;
+  if (sent.endsWith("?")) s -= 12;
+  if (/[.。"”]$/.test(sent)) s += 15;
+  if (sent.length >= 50 && sent.length <= 240) s += 25;
+  else if (sent.length >= 35 && sent.length <= 320) s += 10;
+  else if (sent.length < 30) s -= 20;
+  if (sec === "完形挖空") s += 12;
+  else if (sec === "阅读理解" || sec === "翻译" || sec === "新题型") s += 10;
+  s += (o[1] - 2010) * 0.25;
+  return s;
+}
+
 function getScopedPhrases(examFilter = state.exam) {
-  const secRank = s => (s === "完形挖空" ? 0 : (s === "写作" ? 2 : 1));
   const out = [];
   for (const it of BUNDLE.phrases) {
     const occs = it.o.filter(o => {
@@ -2480,7 +2496,7 @@ function getScopedPhrases(examFilter = state.exam) {
       if (o[0] === 1) c1++; else c2++;
       if (o[1] > maxY) maxY = o[1];
     }
-    occs.sort((a, b) => secRank(a[2]) - secRank(b[2]) || b[1] - a[1] || a[0] - b[0]);
+    occs.sort((a, b) => phraseOccScore(b) - phraseOccScore(a) || b[1] - a[1] || a[0] - b[0]);
     out.push({ ...it, occs, czScoped: cz, count: occs.length, c1, c2, maxY });
   }
   return out;
@@ -2712,7 +2728,7 @@ function renderPhraseCards(list) {
         <div class="poly-row-exm"><span class="poly-tag-lbl">生义</span>${escapeHtml(it.poly[1])}</div>
       </div>` : "";
 
-    const shownOccs = isExp ? it.occs : (state.showExamples ? it.occs.slice(0, 1) : []);
+    const shownOccs = (isExp || state.showExamples) ? it.occs.slice(0, 1) : [];
     const examplesHtml = shownOccs.length ? `
       <div class="examples-drawer">
         ${shownOccs.map(o => `
@@ -2759,7 +2775,7 @@ function renderPhraseCards(list) {
             </span>
           </div>
           <button class="ex-toggle-btn" data-expand="${escapeHtml(it.p)}">
-            ${isExp ? "收起例句 ▴" : `<span class="hide-sm">真题</span>例句 (${it.occs.length}) ▾`}
+            ${isExp ? "收起例句 ▴" : `<span class="hide-sm">真题</span>例句 (1) ▾`}
           </button>
         </div>
       </article>`;
